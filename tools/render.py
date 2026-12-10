@@ -87,7 +87,7 @@ PlayResY: {H}
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,DejaVu Sans,76,&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,7,3,5,40,40,0,1
+Style: Cap,Inter Black,78,&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,7,3,5,40,40,0,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -108,8 +108,15 @@ for clip in cfg["clips"]:
     for i, c in enumerate(lines):
         st = c[0]["s"] - a
         en = (min(c[-1]["e"] + 0.3, lines[i + 1][0]["s"]) if i + 1 < len(lines) else c[-1]["e"] + 0.6) - a
-        txt = " ".join(x["w"].strip() for x in c).upper()
-        ass += f"Dialogue: 0,{ts(st)},{ts(en)},Cap,,0,0,0,,{{\\pos({W // 2},{cap_y})}}{txt}\n"
+        # one event per word: the word being said is yellow, the rest white
+        toks = [x["w"].strip().upper() for x in c]
+        for j, x in enumerate(c):
+            ws_ = x["s"] - a if j else st
+            we_ = c[j + 1]["s"] - a if j + 1 < len(c) else en
+            if we_ <= ws_:
+                continue
+            txt = " ".join(f"{{\\c&H00E6FF&}}{t}{{\\c&HFFFFFF&}}" if k == j else t for k, t in enumerate(toks))
+            ass += f"Dialogue: 0,{ts(ws_)},{ts(we_)},Cap,,0,0,0,,{{\\pos({W // 2},{cap_y})}}{txt}\n"
     sub = os.path.join(cfg["out"], f"{name}.ass")
     open(sub, "w").write(ass)
     if layout == "stacked":
