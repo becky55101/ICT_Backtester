@@ -12,7 +12,8 @@ without asking again:
 2. **Vertical 9:16** — export every clip as 1080x1920, laid out top to bottom:
    face cam (cropped from the stream, full width) → captions → the **full
    gameplay frame, uncropped** (16:9 scaled to 1080 wide) → blurred fill.
-   Find the face cam's position in each VOD from a sample frame; it varies.
+   Find the face cam position from sample frames **for each clip**: it varies
+   between VODs and can move mid-stream (e.g. lobby vs. in-game layouts).
 3. **Captions** — transcribe with Whisper and burn the subtitles into each clip,
    placed in the band just above the gameplay, never over it.
 
