@@ -1,8 +1,10 @@
 """Render vertical 9:16 captioned clips.
 
-Layout (top to bottom, fills the whole 1080x1920 frame): face cam (full width)
--> gameplay filling the rest (sides cropped, centered). Captions sit on the
-seam between them, just above the gameplay.
+Layouts (1080x1920):
+  stacked (default): face cam (full width) directly on top of the full,
+    uncropped 16:9 gameplay; the block is centered on a blurred background.
+  fill: face cam on top, gameplay cropped at the sides to fill the rest.
+Captions sit on the seam between face cam and gameplay.
 
 Usage: python3 render.py config.json
 config.json:
@@ -12,13 +14,44 @@ config.json:
   "out": "path/to/output_dir",
   "cam": [x, y, w, h],                    # face cam crop in source pixels
   "game_center_x": 960,                   # optional: horizontal center of the gameplay crop
-  "layout": "stacked",                    # "stacked" (default) or "fill": face cam directly on
-                                          #   top of the full uncropped gameplay, block centered
-                                          #   on a blurred background
-  "clips": [["01_name", start_s, end_s], ...]
+  "layout": "stacked",                    # "stacked" (default) or "fill"
+  "clips": [["01_name", start_s, end_s, "OPTIONAL TITLE"], ...]
 }
+A title is drawn as a white rounded box with heavy black all-caps text
+(Inter Black), wrapped to at most 2 lines, in the space above the face cam.
 """
 import json, os, subprocess, sys
+from PIL import Image, ImageDraw, ImageFont
+
+TITLE_FONT = "/usr/share/fonts/opentype/inter/Inter-Black.otf"
+
+
+def title_png(text, path, box_bottom):
+    """White rounded box with black heavy text; returns path of a 1080x1920 transparent PNG."""
+    text, max_w = text.upper(), 960
+    for size in range(72, 38, -2):
+        font = ImageFont.truetype(TITLE_FONT, size)
+        lines, cur = [], ""
+        for word in text.split():
+            trial = f"{cur} {word}".strip()
+            if font.getlength(trial) <= max_w or not cur:
+                cur = trial
+            else:
+                lines.append(cur); cur = word
+        lines.append(cur)
+        if len(lines) <= 2 and all(font.getlength(l) <= max_w for l in lines):
+            break
+    line_h = int(size * 1.15)
+    box_w = int(max(font.getlength(l) for l in lines)) + 80
+    box_h = line_h * len(lines) + 44
+    x0, y0 = (W - box_w) // 2, box_bottom - box_h
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([x0, y0, x0 + box_w, y0 + box_h], radius=22, fill=(255, 255, 255, 255))
+    for i, l in enumerate(lines):
+        d.text((W // 2, y0 + 22 + i * line_h + line_h // 2), l, font=font, fill=(0, 0, 0, 255), anchor="mm")
+    img.save(path)
+    return path
 
 W, H = 1080, 1920
 cfg = json.load(open(sys.argv[1]))
@@ -36,8 +69,10 @@ if layout == "stacked":
     game_h = round(W * 9 / 16 / 2) * 2
     top = (H - cam_h - game_h) // 2
     cap_y = top + cam_h
+    title_bottom = top - 14
 else:
     cap_y = cam_h
+    title_bottom = 300  # fill layout: overlaps the top of the face cam
 
 
 def ts(t):
@@ -58,7 +93,9 @@ Style: Cap,DejaVu Sans,76,&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,-1,0,0,0,1
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 
-for name, a, b in cfg["clips"]:
+for clip in cfg["clips"]:
+    name, a, b = clip[:3]
+    title = clip[3] if len(clip) > 3 else None
     ws = [w for w in words if w["s"] >= a and w["e"] <= b + 0.5]
     lines, chunk = [], []
     for w in ws:  # up to 3 words per caption, split on pauses
@@ -82,7 +119,7 @@ for name, a, b in cfg["clips"]:
             f"[v1]crop={cw}:{ch}:{cx}:{cy},scale={W}:{cam_h}[cam];"
             f"[v2]scale={W}:{game_h}[game];"
             f"[cam][game]vstack[blk];[bg][blk]overlay=0:{top},setsar=1[t];"
-            f"[t]subtitles={sub}[out]"
+            f"[t]subtitles={sub}[s]"
         )
     else:
       fc = (
@@ -90,9 +127,15 @@ for name, a, b in cfg["clips"]:
         f"[v1]crop={cw}:{ch}:{cx}:{cy},scale={W}:{cam_h}[cam];"
         f"[v2]crop={crop_w}:1080:{crop_x}:0,scale={W}:{game_h}[game];"
         f"[cam][game]vstack,setsar=1[t];"
-        f"[t]subtitles={sub}[out]"
-    )
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(a), "-t", str(b - a), "-i", cfg["vod"],
+        f"[t]subtitles={sub}[s]"
+      )
+    inputs = ["-ss", str(a), "-t", str(b - a), "-i", cfg["vod"]]
+    if title:
+        inputs += ["-i", title_png(title, os.path.join(cfg["out"], f"{name}.title.png"), title_bottom)]
+        fc += ";[s][1:v]overlay=0:0[out]"
+    else:
+        fc += ";[s]null[out]"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs,
                     "-filter_complex", fc, "-map", "[out]", "-map", "0:a", "-r", "30",
                     "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-c:a", "aac", "-b:a", "160k",
                     "-movflags", "+faststart", os.path.join(cfg["out"], f"{name}.mp4")], check=True)

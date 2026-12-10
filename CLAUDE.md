@@ -18,6 +18,10 @@ without asking again:
    between VODs and can move mid-stream (e.g. lobby vs. in-game layouts).
 3. **Captions** — transcribe with Whisper and burn the subtitles into each clip,
    placed on the seam between face cam and gameplay (just above the gameplay).
+4. **Title** — write a short, hooky all-caps title per clip (e.g. "THEY LOST
+   $300K IN VEGAS. RON LOST $300") and pass it as the 4th item of the clip in
+   the render config. It renders as a white rounded box with heavy black text
+   (Inter Black), 1–2 lines, just above the face cam. No emoji (font lacks them).
 
 ## Environment notes
 
