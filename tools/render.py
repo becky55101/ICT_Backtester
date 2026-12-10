@@ -1,7 +1,8 @@
 """Render vertical 9:16 captioned clips.
 
-Layout (top to bottom): face cam (full width) -> caption band -> full gameplay
-frame (uncropped, 16:9) on a blurred fill of the stream.
+Layout (top to bottom, fills the whole 1080x1920 frame): face cam (full width)
+-> gameplay filling the rest (sides cropped, centered). Captions sit on the
+seam between them, just above the gameplay.
 
 Usage: python3 render.py config.json
 config.json:
@@ -10,21 +11,24 @@ config.json:
   "words": "path/to/words.json",          # from transcribe.py
   "out": "path/to/output_dir",
   "cam": [x, y, w, h],                    # face cam crop in source pixels
+  "game_center_x": 960,                   # optional: horizontal center of the gameplay crop
   "clips": [["01_name", start_s, end_s], ...]
 }
 """
 import json, os, subprocess, sys
 
-W, H, CAP_BAND = 1080, 1920, 190
+W, H = 1080, 1920
 cfg = json.load(open(sys.argv[1]))
 os.makedirs(cfg["out"], exist_ok=True)
 words = [w for s in json.load(open(cfg["words"])) for w in s["words"]]
 
 cx, cy, cw, ch = cfg["cam"]
 cam_h = round(W * ch / cw / 2) * 2
-game_h = round(W * 9 / 16 / 2) * 2
-top = (H - (cam_h + CAP_BAND + game_h)) // 2
-cam_y, cap_y, game_y = top, top + cam_h + CAP_BAND // 2, top + cam_h + CAP_BAND
+game_h = H - cam_h
+crop_w = round(1080 * W / game_h / 2) * 2  # source width that fills W x game_h from 1080-tall source
+gcx = cfg.get("game_center_x", 960)
+crop_x = min(max(gcx - crop_w // 2, 0), 1920 - crop_w)
+cap_y = cam_h
 
 
 def ts(t):
@@ -63,12 +67,11 @@ for name, a, b in cfg["clips"]:
     sub = os.path.join(cfg["out"], f"{name}.ass")
     open(sub, "w").write(ass)
     fc = (
-        "[0:v]split=3[v1][v2][v3];"
-        f"[v1]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=30:3,eq=brightness=-0.3[bg];"
-        f"[v2]crop={cw}:{ch}:{cx}:{cy},scale={W}:{cam_h}[cam];"
-        f"[v3]scale={W}:{game_h}[game];"
-        f"[bg][cam]overlay=0:{cam_y}[t1];[t1][game]overlay=0:{game_y}[t2];"
-        f"[t2]subtitles={sub}[out]"
+        "[0:v]scale=1920:1080,split=2[v1][v2];"
+        f"[v1]crop={cw}:{ch}:{cx}:{cy},scale={W}:{cam_h}[cam];"
+        f"[v2]crop={crop_w}:1080:{crop_x}:0,scale={W}:{game_h}[game];"
+        f"[cam][game]vstack,setsar=1[t];"
+        f"[t]subtitles={sub}[out]"
     )
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(a), "-t", str(b - a), "-i", cfg["vod"],
                     "-filter_complex", fc, "-map", "[out]", "-map", "0:a", "-r", "30",
