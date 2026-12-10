@@ -12,6 +12,9 @@ config.json:
   "out": "path/to/output_dir",
   "cam": [x, y, w, h],                    # face cam crop in source pixels
   "game_center_x": 960,                   # optional: horizontal center of the gameplay crop
+  "layout": "fill",                       # "fill" (default) or "stacked": face cam directly on
+                                          #   top of the full uncropped gameplay, block centered
+                                          #   on a blurred background
   "clips": [["01_name", start_s, end_s], ...]
 }
 """
@@ -28,7 +31,13 @@ game_h = H - cam_h
 crop_w = round(1080 * W / game_h / 2) * 2  # source width that fills W x game_h from 1080-tall source
 gcx = cfg.get("game_center_x", 960)
 crop_x = min(max(gcx - crop_w // 2, 0), 1920 - crop_w)
-cap_y = cam_h
+layout = cfg.get("layout", "fill")
+if layout == "stacked":
+    game_h = round(W * 9 / 16 / 2) * 2
+    top = (H - cam_h - game_h) // 2
+    cap_y = top + cam_h
+else:
+    cap_y = cam_h
 
 
 def ts(t):
@@ -66,7 +75,17 @@ for name, a, b in cfg["clips"]:
         ass += f"Dialogue: 0,{ts(st)},{ts(en)},Cap,,0,0,0,,{{\\pos({W // 2},{cap_y})}}{txt}\n"
     sub = os.path.join(cfg["out"], f"{name}.ass")
     open(sub, "w").write(ass)
-    fc = (
+    if layout == "stacked":
+        fc = (
+            "[0:v]scale=1920:1080,split=3[v0][v1][v2];"
+            f"[v0]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=30:3,eq=brightness=-0.3[bg];"
+            f"[v1]crop={cw}:{ch}:{cx}:{cy},scale={W}:{cam_h}[cam];"
+            f"[v2]scale={W}:{game_h}[game];"
+            f"[cam][game]vstack[blk];[bg][blk]overlay=0:{top},setsar=1[t];"
+            f"[t]subtitles={sub}[out]"
+        )
+    else:
+      fc = (
         "[0:v]scale=1920:1080,split=2[v1][v2];"
         f"[v1]crop={cw}:{ch}:{cx}:{cy},scale={W}:{cam_h}[cam];"
         f"[v2]crop={crop_w}:1080:{crop_x}:0,scale={W}:{game_h}[game];"
