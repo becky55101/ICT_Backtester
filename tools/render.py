@@ -12,7 +12,7 @@ config.json:
   "out": "path/to/output_dir",
   "cam": [x, y, w, h],                    # face cam crop in source pixels
   "game_center_x": 960,                   # optional: horizontal center of the gameplay crop
-  "layout": "fill",                       # "fill" (default) or "stacked": face cam directly on
+  "layout": "stacked",                    # "stacked" (default) or "fill": face cam directly on
                                           #   top of the full uncropped gameplay, block centered
                                           #   on a blurred background
   "clips": [["01_name", start_s, end_s], ...]
@@ -31,7 +31,7 @@ game_h = H - cam_h
 crop_w = round(1080 * W / game_h / 2) * 2  # source width that fills W x game_h from 1080-tall source
 gcx = cfg.get("game_center_x", 960)
 crop_x = min(max(gcx - crop_w // 2, 0), 1920 - crop_w)
-layout = cfg.get("layout", "fill")
+layout = cfg.get("layout", "stacked")
 if layout == "stacked":
     game_h = round(W * 9 / 16 / 2) * 2
     top = (H - cam_h - game_h) // 2

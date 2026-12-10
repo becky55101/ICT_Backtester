@@ -9,10 +9,11 @@ without asking again:
    clip-worthy moments yourself (audio energy spikes, transcript keywords and
    funny/hype lines, chat-activity bursts if a chat log is available). List the
    chosen moments with timestamps and a one-line reason for each.
-2. **Vertical 9:16, filled** — export every clip as 1080x1920 with no empty
-   space: face cam (cropped from the stream, full width) on top, gameplay
-   filling the rest below (sides cropped; shift the crop with `game_center_x`
-   so the stream's own face cam overlay isn't in the gameplay area).
+2. **Vertical 9:16, stacked** — export every clip as 1080x1920: face cam
+   (cropped from the stream, full width) sitting directly on top of the **full,
+   uncropped gameplay** (16:9, 1080 wide), no gap between them; the block is
+   centered on a dark blurred copy of the stream. (`"layout": "stacked"`, the
+   render.py default. The older `"fill"` layout crops gameplay to fill the frame.)
    Find the face cam position from sample frames **for each clip**: it varies
    between VODs and can move mid-stream (e.g. lobby vs. in-game layouts).
 3. **Captions** — transcribe with Whisper and burn the subtitles into each clip,
