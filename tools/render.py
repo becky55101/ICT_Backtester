@@ -4,6 +4,8 @@ Layouts (1080x1920):
   stacked (default): face cam (full width) directly on top of the full,
     uncropped 16:9 gameplay; the block is centered on a blurred background.
   fill: face cam on top, gameplay cropped at the sides to fill the rest.
+  irl: no face cam; the full uncropped video centered on a blurred background,
+    title above it, captions on its bottom edge.
 Captions sit on the seam between face cam and gameplay.
 
 Usage: python3 render.py config.json
@@ -14,7 +16,8 @@ config.json:
   "out": "path/to/output_dir",
   "cam": [x, y, w, h],                    # face cam crop in source pixels
   "game_center_x": 960,                   # optional: horizontal center of the gameplay crop
-  "layout": "stacked",                    # "stacked" (default) or "fill"
+  "layout": "stacked",                    # "stacked" (default), "fill", or "irl"
+                                          #   (irl: no face cam; full video centered on blur)
   "clips": [["01_name", start_s, end_s, "OPTIONAL TITLE"], ...]
 }
 A title is drawn as a white rounded box with heavy black all-caps text
@@ -58,14 +61,19 @@ cfg = json.load(open(sys.argv[1]))
 os.makedirs(cfg["out"], exist_ok=True)
 words = [w for s in json.load(open(cfg["words"])) for w in s["words"]]
 
-cx, cy, cw, ch = cfg["cam"]
+cx, cy, cw, ch = cfg.get("cam", [0, 0, 16, 9])  # not used by the irl layout
 cam_h = round(W * ch / cw / 2) * 2
 game_h = H - cam_h
 crop_w = round(1080 * W / game_h / 2) * 2  # source width that fills W x game_h from 1080-tall source
 gcx = cfg.get("game_center_x", 960)
 crop_x = min(max(gcx - crop_w // 2, 0), 1920 - crop_w)
 layout = cfg.get("layout", "stacked")
-if layout == "stacked":
+if layout == "irl":
+    game_h = round(W * 9 / 16 / 2) * 2
+    top = (H - game_h) // 2
+    cap_y = top + game_h  # on the bottom edge of the video
+    title_bottom = top - 30
+elif layout == "stacked":
     game_h = round(W * 9 / 16 / 2) * 2
     top = (H - cam_h - game_h) // 2
     cap_y = top + cam_h
@@ -119,7 +127,15 @@ for clip in cfg["clips"]:
             ass += f"Dialogue: 0,{ts(ws_)},{ts(we_)},Cap,,0,0,0,,{{\\pos({W // 2},{cap_y})}}{txt}\n"
     sub = os.path.join(cfg["out"], f"{name}.ass")
     open(sub, "w").write(ass)
-    if layout == "stacked":
+    if layout == "irl":
+        fc = (
+            "[0:v]scale=1920:1080,split=2[v0][v2];"
+            f"[v0]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=30:3,eq=brightness=-0.3[bg];"
+            f"[v2]scale={W}:{game_h}[game];"
+            f"[bg][game]overlay=0:{top},setsar=1[t];"
+            f"[t]subtitles={sub}[s]"
+        )
+    elif layout == "stacked":
         fc = (
             "[0:v]scale=1920:1080,split=3[v0][v1][v2];"
             f"[v0]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=30:3,eq=brightness=-0.3[bg];"

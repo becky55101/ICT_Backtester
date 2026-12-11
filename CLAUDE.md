@@ -16,6 +16,10 @@ without asking again:
    render.py default. The older `"fill"` layout crops gameplay to fill the frame.)
    Find the face cam position from sample frames **for each clip**: it varies
    between VODs and can move mid-stream (e.g. lobby vs. in-game layouts).
+   **IRL streams** (no face cam / gameplay split): use `"layout": "irl"` — the
+   full uncropped video centered on the blurred background, no cropping, title
+   above it, captions on its bottom edge. Pick IRL highlights mainly from the
+   transcript (funny lines, arguments, reactions) plus loudness spikes.
 3. **Captions** — transcribe with Whisper and burn the subtitles into each clip,
    placed on the seam between face cam and gameplay (just above the gameplay).
    Style: heavy white all-caps text (Inter Black, black outline), up to 3 words
