@@ -38,3 +38,12 @@ without asking again:
   and `tools/render.py <config.json>`.
 - Tools: `ffmpeg` is preinstalled; install `yt-dlp` and `faster-whisper` with pip.
 - Only download VODs the user owns or has permission to clip.
+- **Saving work:** after each batch, upload a rebuild manifest
+  (`<streamer>_<vodid>.json`: VOD URL, absolute clip times, titles, cam crops,
+  layout, word timestamps) to the user's Google Drive folder "Stream Clips"
+  (id `1uYJHecUc5zeASId7guGt0XkIQisuQ_6H`). The Drive connector rejects files
+  over ~7 MB, so finished videos can't be uploaded there; clips are rebuilt
+  from the manifests by re-downloading the sections from Twitch.
+- **Ranking videos (planned):** blind-ranking compilations (numbered list at
+  top, clips play below, each gets placed in a slot) built from our own clips,
+  re-rendered from the raw sections. Waiting on the user's reference image.
