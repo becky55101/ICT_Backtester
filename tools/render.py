@@ -33,10 +33,11 @@ TITLE_FONT = "/usr/share/fonts/opentype/inter/Inter-Black.otf"
 PLAIN_FONT = "/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf"
 
 
-def plain_title_png(text, path, bottom):
-    """Plain white bold text on transparent, original case, centered, bottom-aligned at `bottom`."""
-    max_w = 1000
-    for size in range(92, 50, -2):
+def plain_title_png(text, path, bottom, top_limit=240):
+    """Plain white bold text on transparent, original case, centered, bottom-aligned at `bottom`.
+    Never starts above `top_limit` (TikTok's top bar covers roughly the first 235 px)."""
+    max_w = 1010
+    for size in range(68, 36, -2):
         font = ImageFont.truetype(PLAIN_FONT, size)
         lines, cur = [], ""
         for word in text.split():
@@ -46,9 +47,10 @@ def plain_title_png(text, path, bottom):
             else:
                 lines.append(cur); cur = word
         lines.append(cur)
-        if len(lines) <= 2 and all(font.getlength(l) <= max_w for l in lines):
+        line_h = int(size * 1.06)
+        if (len(lines) <= 2 and all(font.getlength(l) <= max_w for l in lines)
+                and bottom - line_h * len(lines) >= top_limit):
             break
-    line_h = int(size * 1.12)
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     y0 = bottom - line_h * len(lines)
@@ -127,7 +129,7 @@ if layout == "clean":
     ccx = cfg.get("crop_center_x", 960)
     clean_cx = min(max(ccx - clean_cw // 2, 0), 1920 - clean_cw)
     cap_y = top + game_h // 2 + 60  # middle of the video
-    title_bottom = top - 14
+    title_bottom = top - 10
 elif layout == "irl":
     game_h = round(W * 9 / 16 / 2) * 2
     top = (H - game_h) // 2
