@@ -23,7 +23,7 @@ config.json:
 A title is drawn as a white rounded box with heavy black all-caps text
 (Inter Black), wrapped to at most 2 lines, in the space above the face cam.
 """
-import json, os, subprocess, sys
+import json, os, re, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
 
 TITLE_FONT = "/usr/share/fonts/opentype/inter/Inter-Black.otf"
@@ -42,7 +42,7 @@ def title_png(text, path, box_bottom):
             else:
                 lines.append(cur); cur = word
         lines.append(cur)
-        if len(lines) <= 2 and all(font.getlength(l) <= max_w for l in lines):
+        if len(lines) <= 3 and all(font.getlength(l) <= max_w for l in lines):
             break
     line_h = int(size * 1.15)
     box_w = int(max(font.getlength(l) for l in lines)) + 80
@@ -59,7 +59,23 @@ def title_png(text, path, box_bottom):
 W, H = 1080, 1920
 cfg = json.load(open(sys.argv[1]))
 os.makedirs(cfg["out"], exist_ok=True)
-words = [w for s in json.load(open(cfg["words"])) for w in s["words"]]
+words = [dict(w, lang=s.get("lang", "en")) for s in json.load(open(cfg["words"])) for w in s["words"]]
+
+BANNED = re.compile(r"\b(A\.?I\.?|AI'S|SMART ?GLASSES|AI ?GLASSES)\b", re.I)
+
+
+def clean_tokens(toks):
+    """Brand-safe captions: never show "AI" or "smart glasses" (some campaigns reject them)."""
+    out, i = [], 0
+    while i < len(toks):
+        t, nxt = toks[i], toks[i + 1] if i + 1 < len(toks) else ""
+        core = re.sub(r"[^A-Z.']", "", t)
+        if core in ("SMART", "AI") and re.sub(r"[^A-Z]", "", nxt).startswith("GLASSES"):
+            out += ["INTELLIGENT", "EYEWEAR" + re.sub(r"[A-Z]", "", nxt)]; i += 2; continue
+        if core in ("AI", "A.I.", "A.I", "AI'S"):
+            t = re.sub(r"A\.?I\.?('S)?", "GEMINI", t)
+        out.append(t); i += 1
+    return out
 
 cx, cy, cw, ch = cfg.get("cam", [0, 0, 16, 9])  # not used by the irl layout
 cam_h = round(W * ch / cw / 2) * 2
@@ -104,10 +120,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 for clip in cfg["clips"]:
     name, a, b = clip[:3]
     title = clip[3] if len(clip) > 3 else None
+    if title and BANNED.search(title):
+        sys.exit(f"title for {clip[0]} contains a banned term: {title}")
     ws = [w for w in words if w["s"] >= a and w["e"] <= b + 0.5]
     lines, chunk = [], []
     for w in ws:  # up to 3 words per caption, split on pauses
-        if chunk and (len(chunk) == 3 or w["s"] - chunk[-1]["e"] > 0.6):
+        if chunk and (len(chunk) == 3 or w["s"] - chunk[-1]["e"] > 0.6 or w["lang"] != chunk[-1]["lang"]):
             lines.append(chunk); chunk = []
         chunk.append(w)
     if chunk:
@@ -117,13 +135,14 @@ for clip in cfg["clips"]:
         st = c[0]["s"] - a
         en = (min(c[-1]["e"] + 0.3, lines[i + 1][0]["s"]) if i + 1 < len(lines) else c[-1]["e"] + 0.6) - a
         # one event per word: the word being said is yellow, the rest white
-        toks = [x["w"].strip().upper() for x in c]
+        toks = clean_tokens([x["w"].strip().upper() for x in c])
+        base = "&HFFFFFF&" if c[0]["lang"] == "en" else "&HFFD27F&"  # other languages (translated): light blue
         for j, x in enumerate(c):
             ws_ = x["s"] - a if j else st
             we_ = c[j + 1]["s"] - a if j + 1 < len(c) else en
             if we_ <= ws_:
                 continue
-            txt = " ".join(f"{{\\c&H00E6FF&}}{t}{{\\c&HFFFFFF&}}" if k == j else t for k, t in enumerate(toks))
+            txt = f"{{\\c{base}}}" + " ".join(f"{{\\c&H00E6FF&}}{t}{{\\c{base}}}" if k == j else t for k, t in enumerate(toks))
             ass += f"Dialogue: 0,{ts(ws_)},{ts(we_)},Cap,,0,0,0,,{{\\pos({W // 2},{cap_y})}}{txt}\n"
     sub = os.path.join(cfg["out"], f"{name}.ass")
     open(sub, "w").write(ass)
