@@ -60,7 +60,7 @@ without asking again:
 - Shorten long clips to their best 15–30 s with `tools/best_window.py`
   (hook in the first 2 s); transcribe with `tools/transcribe_clips.py`
   (translates non-English speech, shown light blue).
-- Campaign look: `"layout": "clean"` — black background, plain white title in
+- Campaign look: `"layout": "clean"` — blurred background (`"bg": "black"` for plain black), plain white title in
   original case above a large cropped video, one-word captions. Titles must stay
   below TikTok's top bar (y >= 240).
 - Write a posting sheet (file, length, on-screen line, post caption, notes) and

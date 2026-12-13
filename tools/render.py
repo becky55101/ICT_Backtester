@@ -6,7 +6,7 @@ Layouts (1080x1920):
   fill: face cam on top, gameplay cropped at the sides to fill the rest.
   irl: no face cam; the full uncropped video centered on a blurred background,
     title above it, captions on its bottom edge.
-  clean: black background; plain white title (original case, no box) at the
+  clean: blurred background ("bg": "black" for plain black); plain white title (original case, no box) at the
     top; the video cropped to 1080x980 below it (use "crop_center_x" to aim the
     crop); captions one white word at a time in the middle of the video.
 Captions sit on the seam between face cam and gameplay.
@@ -207,8 +207,11 @@ for clip in cfg["clips"]:
     open(sub, "w").write(ass)
     if layout == "clean":
         fc = (
-            f"color=black:s={W}x{H}:r=30[bg];"
-            f"[0:v]scale=1920:1080,crop={clean_cw}:1080:{clean_cx}:0,scale={W}:{game_h}[game];"
+            (f"color=black:s={W}x{H}:r=30[bg];[0:v]scale=1920:1080[v2];"
+             if cfg.get("bg") == "black" else
+             "[0:v]scale=1920:1080,split=2[v0][v2];"
+             f"[v0]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=30:3,eq=brightness=-0.3[bg];")
+            + f"[v2]crop={clean_cw}:1080:{clean_cx}:0,scale={W}:{game_h}[game];"
             f"[bg][game]overlay=0:{top}:shortest=1,setsar=1[t];"
             f"[t]subtitles={sub}[s]"
         )
