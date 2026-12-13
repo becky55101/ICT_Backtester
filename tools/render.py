@@ -64,8 +64,14 @@ words = [dict(w, lang=s.get("lang", "en")) for s in json.load(open(cfg["words"])
 BANNED = re.compile(r"\b(A\.?I\.?|AI'S|SMART ?GLASSES|AI ?GLASSES)\b", re.I)
 
 
+CENSOR = re.compile(r"(F)UCK|(S)HIT|(B)ITCH|(N)IGG")
+
+
 def clean_tokens(toks):
-    """Brand-safe captions: never show "AI" or "smart glasses" (some campaigns reject them)."""
+    """Brand-safe captions: never show "AI" or "smart glasses" (some campaigns reject them),
+    and with "censor": true in the config, mask swear words."""
+    if cfg.get("censor"):
+        toks = [CENSOR.sub(lambda m: next(g for g in m.groups() if g) + "*" * (len(m.group(0)) - 1), t) for t in toks]
     out, i = [], 0
     while i < len(toks):
         t, nxt = toks[i], toks[i + 1] if i + 1 < len(toks) else ""
