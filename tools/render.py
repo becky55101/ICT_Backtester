@@ -6,6 +6,9 @@ Layouts (1080x1920):
   fill: face cam on top, gameplay cropped at the sides to fill the rest.
   irl: no face cam; the full uncropped video centered on a blurred background,
     title above it, captions on its bottom edge.
+  clean: black background; plain white title (original case, no box) at the
+    top; the video cropped to 1080x980 below it (use "crop_center_x" to aim the
+    crop); captions one white word at a time in the middle of the video.
 Captions sit on the seam between face cam and gameplay.
 
 Usage: python3 render.py config.json
@@ -16,7 +19,7 @@ config.json:
   "out": "path/to/output_dir",
   "cam": [x, y, w, h],                    # face cam crop in source pixels
   "game_center_x": 960,                   # optional: horizontal center of the gameplay crop
-  "layout": "stacked",                    # "stacked" (default), "fill", or "irl"
+  "layout": "stacked",                    # "stacked" (default), "fill", "irl" or "clean"
                                           #   (irl: no face cam; full video centered on blur)
   "clips": [["01_name", start_s, end_s, "OPTIONAL TITLE"], ...]
 }
@@ -27,10 +30,38 @@ import json, os, re, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
 
 TITLE_FONT = "/usr/share/fonts/opentype/inter/Inter-Black.otf"
+PLAIN_FONT = "/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf"
+
+
+def plain_title_png(text, path, bottom):
+    """Plain white bold text on transparent, original case, centered, bottom-aligned at `bottom`."""
+    max_w = 1000
+    for size in range(92, 50, -2):
+        font = ImageFont.truetype(PLAIN_FONT, size)
+        lines, cur = [], ""
+        for word in text.split():
+            trial = f"{cur} {word}".strip()
+            if font.getlength(trial) <= max_w or not cur:
+                cur = trial
+            else:
+                lines.append(cur); cur = word
+        lines.append(cur)
+        if len(lines) <= 2 and all(font.getlength(l) <= max_w for l in lines):
+            break
+    line_h = int(size * 1.12)
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    y0 = bottom - line_h * len(lines)
+    for i, l in enumerate(lines):
+        d.text((W // 2, y0 + i * line_h + line_h // 2), l, font=font, fill=(255, 255, 255, 255), anchor="mm")
+    img.save(path)
+    return path
 
 
 def title_png(text, path, box_bottom):
     """White rounded box with black heavy text; returns path of a 1080x1920 transparent PNG."""
+    if cfg.get("layout") == "clean":
+        return plain_title_png(text, path, box_bottom)
     text, max_w = text.upper(), 960
     for size in range(72, 38, -2):
         font = ImageFont.truetype(TITLE_FONT, size)
@@ -90,7 +121,14 @@ crop_w = round(1080 * W / game_h / 2) * 2  # source width that fills W x game_h 
 gcx = cfg.get("game_center_x", 960)
 crop_x = min(max(gcx - crop_w // 2, 0), 1920 - crop_w)
 layout = cfg.get("layout", "stacked")
-if layout == "irl":
+if layout == "clean":
+    game_h, top = 980, 380
+    clean_cw = round(1080 * W / game_h / 2) * 2  # source width for a 1080x980 crop of the 1080-tall source
+    ccx = cfg.get("crop_center_x", 960)
+    clean_cx = min(max(ccx - clean_cw // 2, 0), 1920 - clean_cw)
+    cap_y = top + game_h // 2 + 60  # middle of the video
+    title_bottom = top - 14
+elif layout == "irl":
     game_h = round(W * 9 / 16 / 2) * 2
     top = (H - game_h) // 2
     cap_y = top + game_h  # on the bottom edge of the video
@@ -118,6 +156,7 @@ PlayResY: {H}
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Cap,Inter Black,78,&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,7,3,5,40,40,0,1
+Style: Word,Inter ExtraBold,72,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,2,5,40,40,0,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -137,6 +176,18 @@ for clip in cfg["clips"]:
     if chunk:
         lines.append(chunk)
     ass = HEADER
+    if layout == "clean":  # one word at a time, white (translated speech light blue)
+        lines = []
+        ups = [x["w"].strip().upper() for x in ws]
+        cleaned = clean_tokens(ups)  # whole sequence, so "smart glasses" pairs are caught
+        for k, x in enumerate(ws):
+            st = x["s"] - a
+            en = min(x["e"] + 0.25, ws[k + 1]["s"]) - a if k + 1 < len(ws) else x["e"] - a + 0.4
+            if en <= st:
+                continue
+            tok = x["w"].strip() if cleaned[k] == ups[k] else cleaned[k].lower()
+            col = "&HFFFFFF&" if x["lang"] == "en" else "&HFFD27F&"
+            ass += f"Dialogue: 0,{ts(st)},{ts(en)},Word,,0,0,0,,{{\\pos({W // 2},{cap_y})\\c{col}}}{tok}\n"
     for i, c in enumerate(lines):
         st = c[0]["s"] - a
         en = (min(c[-1]["e"] + 0.3, lines[i + 1][0]["s"]) if i + 1 < len(lines) else c[-1]["e"] + 0.6) - a
@@ -152,7 +203,14 @@ for clip in cfg["clips"]:
             ass += f"Dialogue: 0,{ts(ws_)},{ts(we_)},Cap,,0,0,0,,{{\\pos({W // 2},{cap_y})}}{txt}\n"
     sub = os.path.join(cfg["out"], f"{name}.ass")
     open(sub, "w").write(ass)
-    if layout == "irl":
+    if layout == "clean":
+        fc = (
+            f"color=black:s={W}x{H}:r=30[bg];"
+            f"[0:v]scale=1920:1080,crop={clean_cw}:1080:{clean_cx}:0,scale={W}:{game_h}[game];"
+            f"[bg][game]overlay=0:{top}:shortest=1,setsar=1[t];"
+            f"[t]subtitles={sub}[s]"
+        )
+    elif layout == "irl":
         fc = (
             "[0:v]scale=1920:1080,split=2[v0][v2];"
             f"[v0]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=30:3,eq=brightness=-0.3[bg];"
