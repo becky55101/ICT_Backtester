@@ -31,9 +31,12 @@ without asking again:
 
 ## Environment notes
 
-- Use the "Stream clipper (Twitch + YouTube)" cloud environment; it allows the
-  Twitch and YouTube hosts. YouTube video data comes from `*.googlevideo.com`,
-  which the user must allow in Settings if a download is refused.
+- Use the "Stream clipper (Twitch + YouTube)" cloud environment; Twitch VODs
+  download fine. **YouTube does not work from this cloud machine**: YouTube
+  answers "Sign in to confirm you're not a bot" for data-center IPs (it also
+  needs *.googlevideo.com allowed and a JS runtime for yt-dlp). Ask for the
+  Twitch/Kick VOD of the same stream, an uploaded file, or a connected
+  computer instead. Don't ask for the user's YouTube cookies.
 - Scripts: `tools/transcribe.py <dir>` (needs `<dir>/audio.wav`, 16 kHz mono)
   and `tools/render.py <config.json>`.
 - Tools: `ffmpeg` is preinstalled; install `yt-dlp` and `faster-whisper` with pip.
