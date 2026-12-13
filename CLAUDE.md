@@ -50,3 +50,18 @@ without asking again:
 - **Ranking videos (planned):** blind-ranking compilations (numbered list at
   top, clips play below, each gets placed in a slot) built from our own clips,
   re-rendered from the raw sections. Waiting on the user's reference image.
+
+## Sponsored campaigns (ClipFarm etc.)
+
+- Campaigns supply pre-cut clips (e.g. a Dropbox folder) and a brief: use only
+  that footage, and copy on-screen lines and post captions exactly from the
+  approved lists (`tools/campaigns/<campaign>.json`). Banned words in the brief
+  are enforced by `BANNED`/`clean_tokens` in render.py.
+- Shorten long clips to their best 15–30 s with `tools/best_window.py`
+  (hook in the first 2 s); transcribe with `tools/transcribe_clips.py`
+  (translates non-English speech, shown light blue).
+- Campaign look: `"layout": "clean"` — black background, plain white title in
+  original case above a large cropped video, one-word captions. Titles must stay
+  below TikTok's top bar (y >= 240).
+- Write a posting sheet (file, length, on-screen line, post caption, notes) and
+  upload it to the Drive "Stream Clips" folder.
