@@ -37,7 +37,10 @@ without asking again:
   needs *.googlevideo.com allowed and a JS runtime for yt-dlp). Ask for the
   Twitch/Kick VOD of the same stream, an uploaded file, or a connected
   computer instead. Don't ask for the user's YouTube cookies.
-- Scripts: `tools/transcribe.py <dir>` (needs `<dir>/audio.wav`, 16 kHz mono)
+- Scripts: `tools/hls_cut.py` cuts VOD sections (yt-dlp `--download-sections`
+  fails here: ffmpeg cannot open Twitch HLS through the proxy). Twitch may serve
+  a VOD from a new `*.cloudfront.net` host: add that exact host to the environment.
+- `tools/transcribe.py <dir>` (needs `<dir>/audio.wav`, 16 kHz mono)
   and `tools/render.py <config.json>`.
 - Tools: `ffmpeg` is preinstalled; install `yt-dlp` and `faster-whisper` with pip.
 - Only download VODs the user owns or has permission to clip.
