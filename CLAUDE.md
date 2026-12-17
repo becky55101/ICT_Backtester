@@ -9,6 +9,10 @@ without asking again:
    clip-worthy moments yourself (audio energy spikes, transcript keywords and
    funny/hype lines, chat-activity bursts if a chat log is available). List the
    chosen moments with timestamps and a one-line reason for each.
+   When the user asks for **psychological clips**, transcribe the whole VOD
+   (chunked, 10 min at a time) and pick by content, not loudness: curiosity
+   gaps, moral dilemmas, relatable anxiety or self-sabotage (e.g. sunk cost),
+   hot takes, mind games and story twists with a payoff.
 2. **Vertical 9:16, stacked** — export every clip as 1080x1920: face cam
    (cropped from the stream, full width) sitting directly on top of the **full,
    uncropped gameplay** (16:9, 1080 wide), no gap between them; the block is
