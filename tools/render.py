@@ -4,6 +4,8 @@ Layouts (1080x1920):
   stacked (default): face cam (full width) directly on top of the full,
     uncropped 16:9 gameplay; the block is centered on a blurred background.
   fill: face cam on top, gameplay cropped at the sides to fill the rest.
+  philo: black background, the full 16:9 stream centered, no title, plain
+    yellow sentence-case captions (up to 4 words) in the middle of the video.
   irl: no face cam; the full uncropped video centered on a blurred background,
     title above it, captions on its bottom edge.
   clean: blurred background ("bg": "black" for plain black); plain white title (original case, no box) at the
@@ -130,6 +132,11 @@ if layout == "clean":
     clean_cx = min(max(ccx - clean_cw // 2, 0), 1920 - clean_cw)
     cap_y = top + game_h // 2 + 60  # middle of the video
     title_bottom = top - 10
+elif layout == "philo":
+    game_h = round(W * 9 / 16 / 2) * 2
+    top = (H - game_h) // 2
+    cap_y = top + game_h // 2  # middle of the video
+    title_bottom = top - 30
 elif layout == "irl":
     game_h = round(W * 9 / 16 / 2) * 2
     top = (H - game_h) // 2
@@ -158,6 +165,7 @@ PlayResY: {H}
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Cap,Inter Black,78,&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,7,3,5,40,40,0,1
+Style: Philo,Inter Bold,52,&H0000C8FF,&H0000C8FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,5,40,40,0,1
 Style: Word,Inter ExtraBold,72,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,2,5,40,40,0,1
 
 [Events]
@@ -178,6 +186,24 @@ for clip in cfg["clips"]:
     if chunk:
         lines.append(chunk)
     ass = HEADER
+    if layout == "philo":  # plain yellow sentence-case captions, up to 4 words, no highlight
+        lines, chunk = [], []
+        for w in ws:
+            if chunk and (len(chunk) == 4 or w["s"] - chunk[-1]["e"] > 0.6):
+                lines.append(chunk); chunk = []
+            chunk.append(w)
+        if chunk:
+            lines.append(chunk)
+        for i, c in enumerate(lines):
+            st = c[0]["s"] - a
+            en = (min(c[-1]["e"] + 0.3, lines[i + 1][0]["s"]) if i + 1 < len(lines) else c[-1]["e"] + 0.6) - a
+            ups = [x["w"].strip().upper() for x in c]
+            # keep the spoken case; only words clean_tokens changed (masked swears) are re-cased
+            txt = " ".join(ct.capitalize() if ct != u and x["w"].strip()[:1].isupper() else (ct.lower() if ct != u else x["w"].strip())
+                           for ct, u, x in zip(clean_tokens(ups), ups, c))
+            if en > st:
+                ass += f"Dialogue: 0,{ts(st)},{ts(en)},Philo,,0,0,0,,{{\\pos({W // 2},{cap_y})}}{txt}\n"
+        lines = []
     if layout == "clean":  # one word at a time, white (translated speech light blue)
         lines = []
         ups = [x["w"].strip().upper() for x in ws]
@@ -215,6 +241,13 @@ for clip in cfg["clips"]:
             f"[bg][game]overlay=0:{top}:shortest=1,setsar=1[t];"
             f"[t]subtitles={sub}[s]"
         )
+    elif layout == "philo":
+        fc = (
+            f"color=black:s={W}x{H}:r=30[bg];"
+            f"[0:v]scale={W}:{game_h}[game];"
+            f"[bg][game]overlay=0:{top}:shortest=1,setsar=1[t];"
+            f"[t]subtitles={sub}[s]"
+        )
     elif layout == "irl":
         fc = (
             "[0:v]scale=1920:1080,split=2[v0][v2];"
@@ -241,7 +274,7 @@ for clip in cfg["clips"]:
         f"[t]subtitles={sub}[s]"
       )
     inputs = ["-ss", str(a), "-t", str(b - a), "-i", cfg["vod"]]
-    if title:
+    if title and layout != "philo":  # philo: no title
         inputs += ["-i", title_png(title, os.path.join(cfg["out"], f"{name}.title.png"), title_bottom)]
         fc += ";[s][1:v]overlay=0:0[out]"
     else:

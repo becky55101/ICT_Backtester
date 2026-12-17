@@ -67,6 +67,9 @@ without asking again:
 - Shorten long clips to their best 15–30 s with `tools/best_window.py`
   (hook in the first 2 s); transcribe with `tools/transcribe_clips.py`
   (translates non-English speech, shown light blue).
+- Joe Bartolozzi clips: `"layout": "philo"` (black background, full 16:9 stream
+  centered, no title, plain yellow sentence-case captions). Other streamers keep
+  the defaults above.
 - Campaign look: `"layout": "clean"` — blurred background (`"bg": "black"` for plain black), plain white title in
   original case above a large cropped video, one-word captions. Titles must stay
   below TikTok's top bar (y >= 240).
